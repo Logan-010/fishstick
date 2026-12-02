@@ -15,7 +15,8 @@ pub async fn build(config: Config) -> color_eyre::Result<Agent> {
     .await?;
 
     let m2 = model.clone();
-    let (search, request, b64, save, image, pdf) = tools::build(env::var("BRAVE_API_KEY").ok(), m2)?;
+    let (search, request, b64, save, image, pdf, datetime) =
+        tools::build(env::var("BRAVE_API_KEY").ok(), m2)?;
 
     Ok(AgentBuilder::new(model)
         .name("Fishsticks")
@@ -27,5 +28,6 @@ pub async fn build(config: Config) -> color_eyre::Result<Agent> {
         .tool(save)
         .tool(image)
         .tool(pdf)
+        .tool(datetime)
         .build())
 }

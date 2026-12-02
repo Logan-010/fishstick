@@ -1,4 +1,5 @@
 mod b64;
+mod datetime;
 mod image;
 mod pdf;
 mod request;
@@ -17,6 +18,7 @@ pub fn build(
     save::SaveTool,
     image::ImageTool,
     pdf::PdfTool,
+    datetime::DateTimeTool,
 )> {
     let search = search::SearchTool::new(api_key)?;
     let request = request::RequestTool::new()?;
@@ -24,6 +26,7 @@ pub fn build(
     let save = save::SaveTool::new();
     let image = image::ImageTool::new(model.clone());
     let pdf = pdf::PdfTool::new(model);
+    let datetime = datetime::DateTimeTool::new();
 
-    Ok((search, request, b64, save, image, pdf))
+    Ok((search, request, b64, save, image, pdf, datetime))
 }
