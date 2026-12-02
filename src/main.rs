@@ -3,13 +3,20 @@ mod cli;
 mod config;
 mod tools;
 
-use std::env::home_dir;
-
 use clap::Parser;
 use cli::Cli;
 use color_eyre::eyre::{ContextCompat, bail};
 use config::Config;
-use tokio::fs;
+use rig::{
+    agent::MultiTurnStreamItem,
+    streaming::{Item, StreamEvent},
+};
+use std::env::home_dir;
+use tokio::{
+    fs,
+    io::{self, AsyncWriteExt},
+};
+use tokio_stream::StreamExt;
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 
 #[tokio::main]
@@ -57,7 +64,30 @@ async fn main() -> color_eyre::Result<()> {
         bail!("Config provider not configured!")
     }
 
-    let agent = agent::build(config).await?;
+    fs::create_dir_all(&cli.out).await?;
+
+    let agent = agent::build(config, cli.out).await?;
+
+    if let Some(p) = cli.question {
+        let mut s = agent.prompt(p).stream();
+        let mut stdout = io::stdout();
+
+        while let Some(n) = s.next().await {
+            match n {
+                Ok(MultiTurnStreamItem::StreamAssistantItem(Item::Event(StreamEvent::Text {
+                    text,
+                    ..
+                }))) => {
+                    stdout.write_all(text.as_bytes()).await?;
+                }
+                Ok(_) => {}
+                Err(e) => eprintln!("Agent error: {e:?}"),
+            }
+        }
+
+        stdout.write_u8(b'\n').await?;
+        stdout.flush().await?;
+    }
 
     Ok(())
 }

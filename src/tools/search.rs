@@ -112,4 +112,3 @@ impl Tool for SearchTool {
         Ok(json!({ "results": results }))
     }
 }
-

@@ -14,4 +14,12 @@ pub struct Cli {
     /// Config path
     #[arg(long, short = 'C', env = "FISHSTICK_CONFIG_PATH")]
     pub config_path: Option<PathBuf>,
+
+    /// Single question
+    #[arg(long, short)]
+    pub question: Option<String>,
+
+    /// Output directory for generated Markdown reports
+    #[arg(long, short, env = "FISHSTICK_REPORTS_PATH", default_value = "out")]
+    pub out: PathBuf,
 }
