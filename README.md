@@ -13,8 +13,8 @@ A speedy agent harness for research.
 
 ### App
 
-- [ ] CLI arguments
-- [ ] Agent integration
+- [x] CLI arguments
+- [x] Agent integration
 - [ ] Event loop
 - [ ] TUI
 
@@ -22,6 +22,6 @@ A speedy agent harness for research.
 
 - [x] Search
 - [x] HTTP(s) requests
-- [ ] PDF viewer
-- [ ] Image viewer
+- [x] PDF viewer
+- [x] Image viewer
 - [ ] Report generator

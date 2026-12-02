@@ -38,10 +38,19 @@
           cargo = toolchain;
           rustc = toolchain;
         };
+
+        # pdfium-render's `static` feature uses direct link-time bindings.
+        # Nixpkgs ships a shared PDFium library; Nix retains it in the runtime
+        # closure, without requiring dlopen() or a runtime library-path variable.
+        pdfium = pkgs.pdfium;
+        pdfiumLibPath = "${pkgs.lib.getLib pdfium}/lib";
       in
       {
         packages.default = naersk-lib.buildPackage {
           src = ./.;
+          buildInputs = [ pdfium ];
+          PDFIUM_DYNAMIC_LIB_PATH = pdfiumLibPath;
+          doCheck = true;
         };
 
         devShells.default = pkgs.mkShell {
@@ -52,6 +61,7 @@
 
             # Dependencies
             pkg-config
+            pdfium
 
             # Development
             git
@@ -59,6 +69,7 @@
           ];
 
           RUST_SRC_PATH = "${toolchain}/lib/rustlib/src/rust/library";
+          PDFIUM_DYNAMIC_LIB_PATH = pdfiumLibPath;
         };
       }
     );
