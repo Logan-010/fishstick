@@ -14,7 +14,7 @@ pub async fn build(config: Config) -> color_eyre::Result<Agent> {
     )
     .await?;
 
-    let (search, request, b64) = tools::build(env::var("BRAVE_API_KEY").ok())?;
+    let (search, request, b64, save) = tools::build(env::var("BRAVE_API_KEY").ok())?;
 
     Ok(AgentBuilder::new(model)
         .name("Fishsticks")
@@ -23,5 +23,6 @@ pub async fn build(config: Config) -> color_eyre::Result<Agent> {
         .tool(search)
         .tool(request)
         .tool(b64)
+        .tool(save)
         .build())
 }
