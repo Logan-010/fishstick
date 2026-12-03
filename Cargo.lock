@@ -2536,7 +2536,6 @@ dependencies = [
  "base64 0.23.1",
  "clap",
  "color-eyre",
- "ctrlc",
  "dotenv",
  "image",
  "jiff 1.1.0",
@@ -2554,6 +2553,7 @@ dependencies = [
  "toml",
  "tracing",
  "tracing-subscriber",
+ "unicode-width",
  "uuid",
 ]
 

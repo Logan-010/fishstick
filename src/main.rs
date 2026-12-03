@@ -12,7 +12,7 @@ use rig::{
     agent::MultiTurnStreamItem,
     streaming::{Item, StreamEvent},
 };
-use std::env::home_dir;
+use std::{env::home_dir, fs::OpenOptions};
 use tokio::{
     fs,
     io::{self, AsyncWriteExt},
@@ -29,13 +29,28 @@ async fn main() -> color_eyre::Result<()> {
 
     dotenv::dotenv().ok();
 
-    if let Err(e) = tracing_subscriber::registry()
-        .with(EnvFilter::new(&cli.logging))
-        .with(tracing_subscriber::fmt::layer())
-        .try_init()
-    {
-        eprintln!("Failed to initialize logger: {e:?}");
+    let log_path = match cli.log_path {
+        Some(path) => path,
+        None => home_dir()
+            .context("Expected home directory")?
+            .join(".fishstick/log.txt"),
+    };
+    if let Some(parent) = log_path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent).await?;
     }
+    let log = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&log_path)?;
+
+    tracing_subscriber::registry()
+        .with(EnvFilter::new(&cli.logging))
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_ansi(false)
+                .with_writer(log),
+        )
+        .try_init()?;
 
     let config_path = match cli.config_path {
         Some(p) => p,
@@ -68,6 +83,7 @@ async fn main() -> color_eyre::Result<()> {
 
     fs::create_dir_all(&cli.out).await?;
 
+    let db = config.db.clone();
     let agent = agent::build(config, cli.out).await?;
 
     let session = cli.session.unwrap_or_else(|| Uuid::now_v7().to_string());
@@ -93,8 +109,7 @@ async fn main() -> color_eyre::Result<()> {
             stdout.flush().await?;
         }
         None => {
-            // TUI
-            ui::run(session, agent)?;
+            ui::run(session, agent, db).await?;
         }
     }
 
