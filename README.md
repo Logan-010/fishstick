@@ -15,7 +15,7 @@ A speedy agent harness for research.
 
 - [x] CLI arguments
 - [x] Agent integration
-- [ ] Event loop
+- [x] Event loop
 - [ ] TUI
 
 ### Tools
