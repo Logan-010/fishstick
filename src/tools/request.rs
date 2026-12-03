@@ -13,10 +13,13 @@ pub struct RequestTool {
     client: reqwest::Client,
 }
 
+const USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0";
+
 impl RequestTool {
     pub fn new() -> color_eyre::Result<Self> {
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(15))
+            .user_agent(USER_AGENT)
             .build()?;
 
         Ok(Self { client })
@@ -119,7 +122,7 @@ impl Tool for RequestTool {
         })
     }
 
-    #[tracing::instrument(name = "tool", skip_all, fields(tool = Self::NAME, method = %args.method), err)]
+    #[tracing::instrument(name = "tool", skip_all, fields(tool = Self::NAME, url = %args.url, method = %args.method), err)]
     async fn call(
         &self,
         _context: &mut ToolContext,

@@ -19,6 +19,10 @@ pub struct Cli {
     #[arg(long, short, env = "FISHSTICK_REPORTS_PATH", default_value = "out")]
     pub out: PathBuf,
 
+    /// Session token
+    #[arg(long, short)]
+    pub session: Option<String>,
+
     #[clap(subcommand)]
     pub mode: Option<Mode>,
 }

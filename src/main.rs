@@ -2,6 +2,7 @@ mod agent;
 mod cli;
 mod config;
 mod tools;
+mod ui;
 
 use clap::Parser;
 use cli::{Cli, Mode};
@@ -18,6 +19,7 @@ use tokio::{
 };
 use tokio_stream::StreamExt;
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
+use uuid::Uuid;
 
 #[tokio::main]
 async fn main() -> color_eyre::Result<()> {
@@ -68,9 +70,11 @@ async fn main() -> color_eyre::Result<()> {
 
     let agent = agent::build(config, cli.out).await?;
 
+    let session = cli.session.unwrap_or_else(|| Uuid::now_v7().to_string());
+
     match cli.mode {
         Some(Mode::Prompt { input }) => {
-            let mut s = agent.prompt(input).stream();
+            let mut s = agent.prompt(input).conversation(session).stream();
             let mut stdout = io::stdout();
 
             while let Some(n) = s.next().await {
@@ -90,6 +94,7 @@ async fn main() -> color_eyre::Result<()> {
         }
         None => {
             // TUI
+            ui::run(session, agent)?;
         }
     }
 
