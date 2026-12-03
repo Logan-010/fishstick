@@ -66,18 +66,24 @@ impl Tool for SearchTool {
         })
     }
 
+    #[tracing::instrument(name = "tool", skip_all, fields(tool = Self::NAME, query = %args.query), err)]
     async fn call(
         &self,
         _context: &mut ToolContext,
         args: Self::Args,
     ) -> Result<Self::Output, Self::Error> {
-        tracing::info!("Searching for: {}", args.query);
+        tracing::info!("Tool started");
 
-        let key = match self.api_key.as_ref() {
+        let key = match self
+            .api_key
+            .as_deref()
+            .map(str::trim)
+            .filter(|k| !k.is_empty())
+        {
             Some(k) => k,
             None => {
                 return Err(SearchError(String::from(
-                    "Missing API key. In wallace ENV/Config",
+                    "Missing Brave Search API key. Set BRAVE_API_KEY in the environment or .env file.",
                 )));
             }
         };
@@ -109,6 +115,7 @@ impl Tool for SearchTool {
             })
             .collect();
 
+        tracing::info!(results = results.len(), "Tool completed");
         Ok(json!({ "results": results }))
     }
 }

@@ -152,11 +152,13 @@ impl Tool for PdfTool {
         })
     }
 
+    #[tracing::instrument(name = "tool", skip_all, fields(tool = Self::NAME, filepath = %args.filepath, page = args.page, visual_analysis = args.prompt.is_some()), err)]
     async fn call(
         &self,
         _context: &mut ToolContext,
         args: Self::Args,
     ) -> Result<Self::Output, Self::Error> {
+        tracing::info!("Tool started");
         validate_args(&args)?;
         if args.prompt.is_some() && !self.model.spec().is_some_and(|spec| spec.input.image) {
             return Err("The configured model does not support image viewing or its image support is unknown. Omit prompt for text extraction only".to_owned().into());
@@ -187,6 +189,12 @@ impl Tool for PdfTool {
             output.analysis = Some(text);
         }
 
+        tracing::info!(
+            total_pages = output.total_pages,
+            text_bytes = output.text.len(),
+            text_truncated = output.text_truncated,
+            "Tool completed"
+        );
         Ok(output)
     }
 }

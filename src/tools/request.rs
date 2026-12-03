@@ -6,7 +6,7 @@ use reqwest::{
 use rig::tool::{Tool, ToolContext};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::HashMap, time::Duration};
+use std::{collections::HashMap, io::Write, path::PathBuf, time::Duration};
 
 #[derive(Clone)]
 pub struct RequestTool {
@@ -61,7 +61,11 @@ pub struct RequestArgs {
 pub struct RequestOutput {
     pub status: u16,
     pub headers: HashMap<String, String>,
-    pub body: Body,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body: Option<Body>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<PathBuf>,
+    pub text_truncated: bool,
 }
 
 impl Tool for RequestTool {
@@ -71,7 +75,7 @@ impl Tool for RequestTool {
     type Error = RequestError;
 
     fn description(&self) -> String {
-        "Perform raw HTTP(S) requests. Returns status, headers, and a text or Base64-encoded body, including for HTTP error responses.".to_owned()
+        "Perform raw HTTP(S) requests. Returns status, selected headers, and up to 4000 bytes of text with text_truncated indicating omissions. Binary responses are saved locally and returned as path, not Base64; use that path directly with pdf_view or image. HTTP error responses are included.".to_owned()
     }
 
     fn parameters(&self) -> Value {
@@ -115,11 +119,13 @@ impl Tool for RequestTool {
         })
     }
 
+    #[tracing::instrument(name = "tool", skip_all, fields(tool = Self::NAME, method = %args.method), err)]
     async fn call(
         &self,
         _context: &mut ToolContext,
         args: Self::Args,
     ) -> Result<Self::Output, Self::Error> {
+        tracing::info!("Tool started");
         let method = match args.method.to_uppercase().as_str() {
             "OPTIONS" => Method::OPTIONS,
             "GET" => Method::GET,
@@ -185,22 +191,74 @@ impl Tool for RequestTool {
         let headers = res
             .headers()
             .iter()
+            .filter(|(k, _)| {
+                matches!(
+                    k.as_str(),
+                    "content-type" | "content-length" | "location" | "last-modified"
+                )
+            })
             .filter_map(|(k, v)| {
                 v.to_str()
                     .ok()
                     .map(|v| (k.as_str().to_owned(), v.to_owned()))
             })
             .collect();
-        let body = if is_text {
-            Body::Text(res.text().await.map_err(|e| e.to_string())?)
+        let mut text_truncated = false;
+        let (body, path) = if is_text {
+            let mut text = res.text().await.map_err(|e| e.to_string())?;
+            if mime == "text/html" {
+                let document = scraper::Html::parse_document(&text);
+                text = document
+                    .tree
+                    .root()
+                    .descendants()
+                    .filter(|node| {
+                        !node.ancestors().any(|ancestor| {
+                            scraper::ElementRef::wrap(ancestor).is_some_and(|element| {
+                                matches!(
+                                    element.value().name(),
+                                    "script" | "style" | "noscript" | "template" | "head" | "svg"
+                                )
+                            })
+                        })
+                    })
+                    .filter_map(|node| node.value().as_text())
+                    .flat_map(|text| text.split_whitespace())
+                    .collect::<Vec<_>>()
+                    .join(" ");
+            }
+            if text.len() > 4000 {
+                let mut end = 4000;
+                while !text.is_char_boundary(end) {
+                    end -= 1;
+                }
+                text.truncate(end);
+                text_truncated = true;
+            }
+            (Some(Body::Text(text)), None)
         } else {
-            Body::Bytes(STANDARD.encode(res.bytes().await.map_err(|e| e.to_string())?))
+            let bytes = res.bytes().await.map_err(|e| e.to_string())?;
+            let mut file = tempfile::Builder::new()
+                .prefix("fishstick-")
+                .tempfile()
+                .map_err(|e| e.to_string())?;
+            file.write_all(&bytes).map_err(|e| e.to_string())?;
+            let (_, path) = file.keep().map_err(|e| e.to_string())?;
+            (None, Some(path))
         };
 
+        tracing::info!(
+            status,
+            text_truncated,
+            saved_to_file = path.is_some(),
+            "Tool completed"
+        );
         Ok(RequestOutput {
             status,
             headers,
             body,
+            path,
+            text_truncated,
         })
     }
 }

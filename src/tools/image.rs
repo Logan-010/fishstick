@@ -73,11 +73,13 @@ impl Tool for ImageTool {
         })
     }
 
+    #[tracing::instrument(name = "tool", skip_all, fields(tool = Self::NAME, image = %args.image), err)]
     async fn call(
         &self,
         _context: &mut ToolContext,
         args: Self::Args,
     ) -> Result<Self::Output, Self::Error> {
+        tracing::info!("Tool started");
         if !self.model.spec().is_some_and(|spec| spec.input.image) {
             return Err("The configured model does not support image viewing or its image support is unknown".to_owned().into());
         }
@@ -98,6 +100,7 @@ impl Tool for ImageTool {
             return Err("The model returned no image analysis".to_owned().into());
         }
 
+        tracing::info!(output_bytes = text.len(), "Tool completed");
         Ok(text)
     }
 }

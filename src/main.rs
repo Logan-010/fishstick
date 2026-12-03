@@ -4,7 +4,7 @@ mod config;
 mod tools;
 
 use clap::Parser;
-use cli::Cli;
+use cli::{Cli, Mode};
 use color_eyre::eyre::{ContextCompat, bail};
 use config::Config;
 use rig::{
@@ -68,25 +68,29 @@ async fn main() -> color_eyre::Result<()> {
 
     let agent = agent::build(config, cli.out).await?;
 
-    if let Some(p) = cli.question {
-        let mut s = agent.prompt(p).stream();
-        let mut stdout = io::stdout();
+    match cli.mode {
+        Some(Mode::Prompt { input }) => {
+            let mut s = agent.prompt(input).stream();
+            let mut stdout = io::stdout();
 
-        while let Some(n) = s.next().await {
-            match n {
-                Ok(MultiTurnStreamItem::StreamAssistantItem(Item::Event(StreamEvent::Text {
-                    text,
-                    ..
-                }))) => {
-                    stdout.write_all(text.as_bytes()).await?;
+            while let Some(n) = s.next().await {
+                match n {
+                    Ok(MultiTurnStreamItem::StreamAssistantItem(Item::Event(
+                        StreamEvent::Text { text, .. },
+                    ))) => {
+                        stdout.write_all(text.as_bytes()).await?;
+                    }
+                    Ok(_) => {}
+                    Err(e) => eprintln!("Agent error: {e:?}"),
                 }
-                Ok(_) => {}
-                Err(e) => eprintln!("Agent error: {e:?}"),
             }
-        }
 
-        stdout.write_u8(b'\n').await?;
-        stdout.flush().await?;
+            stdout.write_u8(b'\n').await?;
+            stdout.flush().await?;
+        }
+        None => {
+            // TUI
+        }
     }
 
     Ok(())

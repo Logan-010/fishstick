@@ -1,4 +1,4 @@
-use clap::Parser;
+use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -15,11 +15,19 @@ pub struct Cli {
     #[arg(long, short = 'C', env = "FISHSTICK_CONFIG_PATH")]
     pub config_path: Option<PathBuf>,
 
-    /// Single question
-    #[arg(long, short)]
-    pub question: Option<String>,
-
     /// Output directory for generated Markdown reports
     #[arg(long, short, env = "FISHSTICK_REPORTS_PATH", default_value = "out")]
     pub out: PathBuf,
+
+    #[clap(subcommand)]
+    pub mode: Option<Mode>,
+}
+
+#[non_exhaustive]
+#[derive(Subcommand)]
+pub enum Mode {
+    Prompt {
+        /// Input prompt
+        input: String,
+    },
 }

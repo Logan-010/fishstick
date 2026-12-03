@@ -10,6 +10,8 @@ pub struct Config {
     pub provider: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub temperature: Option<f32>,
+    #[serde(default = "default_context_window")]
+    pub context_window: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub base_url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -27,11 +29,16 @@ impl Default for Config {
         Self {
             provider: String::from("change me!"),
             temperature: None,
+            context_window: default_context_window(),
             base_url: None,
             credentials: None,
             db: db_dir,
         }
     }
+}
+
+fn default_context_window() -> usize {
+    32_768
 }
 
 impl Config {

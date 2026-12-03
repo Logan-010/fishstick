@@ -138,11 +138,13 @@ impl Tool for ReportTool {
         }
     }
 
+    #[tracing::instrument(name = "tool", skip_all, fields(tool = Self::NAME, sections = args.sections.len(), sources = args.sources.len()), err)]
     async fn call(
         &self,
         _context: &mut ToolContext,
         args: Self::Args,
     ) -> Result<Self::Output, Self::Error> {
+        tracing::info!("Tool started");
         // Validate before creating any files. Persist only a fully written report.
         let markdown = render(&args)?;
         let out = self.out.clone();
@@ -161,6 +163,7 @@ impl Tool for ReportTool {
         .await
         .map_err(io::Error::other)??;
 
+        tracing::info!(path = %path.display(), "Tool completed");
         Ok(ReportOutput {
             message: format!("Report was generated at {}", path.display()),
             path,

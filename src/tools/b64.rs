@@ -26,16 +26,20 @@ pub enum Blob {
         data = "Data to process: a string or an array of bytes (integers from 0 to 255)"
     )
 )]
+#[tracing::instrument(name = "tool", skip_all, fields(tool = "base64", operation = ?operation), err)]
 pub fn base64_tool(operation: Operation, data: Blob) -> Result<Blob, base64::DecodeError> {
+    tracing::info!("Tool started");
     let bytes = match data {
         Blob::Text(text) => text.into_bytes(),
         Blob::Bytes(bytes) => bytes,
     };
 
-    match operation {
+    let output = match operation {
         Operation::Encode => Ok(Blob::Text(STANDARD.encode(bytes))),
         Operation::Decode => STANDARD.decode(bytes).map(Blob::Bytes),
-    }
+    }?;
+    tracing::info!("Tool completed");
+    Ok(output)
 }
 
 impl Base64Tool {

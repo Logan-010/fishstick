@@ -36,11 +36,15 @@ impl Tool for DateTimeTool {
         })
     }
 
+    #[tracing::instrument(name = "tool", skip_all, fields(tool = Self::NAME))]
     async fn call(
         &self,
         _context: &mut ToolContext,
         _args: Self::Args,
     ) -> Result<Self::Output, Self::Error> {
-        Ok(ZonedDateTime::now().to_string())
+        tracing::info!("Tool started");
+        let datetime = ZonedDateTime::now().to_string();
+        tracing::info!("Tool completed");
+        Ok(datetime)
     }
 }
